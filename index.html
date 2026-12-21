@@ -73,6 +73,10 @@
     background: rgba(255,255,255,0.12);
     border: 1px solid rgba(255,255,255,0.15);
   }
+  .btn-install {
+    background: linear-gradient(135deg, #27ae60, #2ecc71);
+    border: 1px solid rgba(46,204,113,0.4);
+  }
   .hidden { display: none !important; }
   .msg {
     text-align: center;
@@ -108,7 +112,17 @@
   .entry-actions button { padding: 11px; font-size: 0.9rem; margin: 0; }
   .empty { text-align: center; color: #b8c4d6; padding: 40px 20px; font-size: 0.95rem; }
 
-  .bottom-bar { display: flex; gap: 10px; margin-top: auto; padding-top: 16px; }
+  /* Нижняя панель — теперь может содержать 2 кнопки */
+  .bottom-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+  .bottom-bar.single {
+    grid-template-columns: 1fr;
+  }
   .bottom-bar button { margin: 0; }
 
   .fab {
@@ -185,7 +199,7 @@
 
   .install-banner {
     position: fixed;
-    bottom: calc(20px + env(safe-area-inset-bottom));
+    bottom: calc(90px + env(safe-area-inset-bottom));
     left: 16px;
     right: 16px;
     max-width: 488px;
@@ -319,8 +333,11 @@
   <div id="main-screen" class="hidden" style="display:flex;flex-direction:column;flex:1">
     <h1>🔐 Мои пароли</h1>
     <div id="list" style="flex:1"></div>
-    <div class="bottom-bar">
+
+    <!-- Нижняя панель: Заблокировать + На главный экран -->
+    <div id="bottom-bar" class="bottom-bar single">
       <button id="lock-btn" class="btn-danger">🔒 Заблокировать</button>
+      <button id="install-shortcut-btn" class="btn-install hidden">📲 На главный экран</button>
     </div>
   </div>
 
@@ -382,6 +399,7 @@ const IOS_HINT_KEY = "pm_ios_hint_shown";
 let cryptoKey = null;
 let vault = [];
 let lastActivity = Date.now();
+let deferredPrompt = null;   // глобально — используется и баннером, и кнопкой
 
 const $ = (id) => document.getElementById(id);
 
@@ -470,6 +488,7 @@ async function unlockOrCreate() {
   $("main-screen").classList.remove("hidden");
   $("fab").classList.remove("hidden");
   renderList();
+  updateInstallButton();
   lastActivity = Date.now();
 }
 
@@ -601,28 +620,112 @@ setInterval(() => {
   document.addEventListener(ev, touchActivity, { passive: true });
 });
 
-/* ---------- Определение платформы ---------- */
+/* ============================================================
+   ОПРЕДЕЛЕНИЕ ПЛАТФОРМЫ
+   ============================================================ */
 function isIOS() {
   const ua = navigator.userAgent;
   const isIPhoneOrIPad = /iPad|iPhone|iPod/.test(ua);
   const isIPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
   return isIPhoneOrIPad || isIPadOS;
 }
-
 function isSafariOnIOS() {
   if (!isIOS()) return false;
   const ua = navigator.userAgent;
   const isOtherBrowser = /CriOS|FxiOS|YaBrowser|OPiOS|EdgiOS|GSA|DuckDuckGo/.test(ua);
   return !isOtherBrowser;
 }
-
 function isStandalone() {
   return window.navigator.standalone === true ||
          window.matchMedia("(display-mode: standalone)").matches ||
          window.matchMedia("(display-mode: fullscreen)").matches;
 }
+function isMobile() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || isIOS();
+}
 
-/* ---------- iOS модалка ---------- */
+/* ============================================================
+   КНОПКА «НА ГЛАВНЫЙ ЭКРАН» в нижней панели
+   ============================================================ */
+
+/**
+ * Показывает/скрывает кнопку установки в нижней панели.
+ * Логика:
+ *  - Если приложение уже установлено (standalone) → скрыть
+ *  - Если не мобильное → скрыть
+ *  - Если Android и есть deferredPrompt → показать
+ *  - Если iOS → показать (откроет модалку с инструкцией)
+ *  - Если Android, но deferredPrompt ещё не пришёл → показать, но по клику
+ *    попробовать вызвать установку или показать подсказку
+ */
+function updateInstallButton() {
+  const btn = $("install-shortcut-btn");
+  const bar = $("bottom-bar");
+
+  // Уже установлено — кнопка не нужна
+  if (isStandalone()) {
+    btn.classList.add("hidden");
+    bar.classList.add("single");
+    return;
+  }
+
+  // Не мобильное устройство — не показываем
+  if (!isMobile()) {
+    btn.classList.add("hidden");
+    bar.classList.add("single");
+    return;
+  }
+
+  // iOS — показываем всегда (модалка с инструкцией)
+  if (isIOS()) {
+    btn.classList.remove("hidden");
+    bar.classList.remove("single");
+    btn.textContent = "📲 На главный экран";
+    return;
+  }
+
+  // Android — показываем всегда, но поведение зависит от deferredPrompt
+  btn.classList.remove("hidden");
+  bar.classList.remove("single");
+  btn.textContent = "📲 На главный экран";
+}
+
+/**
+ * Обработчик клика по кнопке «На главный экран».
+ */
+async function handleInstallShortcutClick() {
+  // 1. Android — есть нативный prompt
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === "accepted") {
+      toast("✅ Приложение установлено");
+      $("install-banner").classList.add("hidden");
+    }
+    deferredPrompt = null;
+    updateInstallButton();
+    return;
+  }
+
+  // 2. iOS — открываем модалку с инструкцией
+  if (isIOS()) {
+    if (isSafariOnIOS()) {
+      openIOSModal("safari");
+      showIOSArrow();
+    } else {
+      openIOSModal("other-browser");
+    }
+    return;
+  }
+
+  // 3. Android, но prompt ещё не пришёл (например, сайт открыт не в Chrome
+  //    или PWA-критерии не выполнены)
+  toast("Установка недоступна в этом браузере");
+}
+
+/* ============================================================
+   iOS МОДАЛКА
+   ============================================================ */
 function openIOSModal(mode) {
   const modal = $("ios-modal");
   const title = $("ios-modal-title");
@@ -691,10 +794,7 @@ function openIOSModal(mode) {
 
   modal.classList.remove("hidden");
 }
-
-function closeIOSModal() {
-  $("ios-modal").classList.add("hidden");
-}
+function closeIOSModal() { $("ios-modal").classList.add("hidden"); }
 
 function showIOSArrow() {
   if ($("ios-arrow")) return;
@@ -706,6 +806,7 @@ function showIOSArrow() {
   setTimeout(() => { arrow.remove(); }, 4000);
 }
 
+/* Автопоказ подсказки при первом запуске на iOS */
 function maybeShowIOSHint() {
   if (isStandalone()) return;
   if (!isIOS()) return;
@@ -722,7 +823,9 @@ function maybeShowIOSHint() {
   }, 1200);
 }
 
-/* ---------- PWA: Service Worker ---------- */
+/* ============================================================
+   PWA: Service Worker
+   ============================================================ */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(err => {
@@ -731,21 +834,23 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-/* ---------- PWA: Android install banner ---------- */
-let deferredPrompt = null;
-
+/* ============================================================
+   PWA: Android install banner + deferredPrompt
+   ============================================================ */
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
   if (!isIOS() && !localStorage.getItem("pm_install_dismissed")) {
     $("install-banner").classList.remove("hidden");
   }
+  updateInstallButton();
 });
 
 window.addEventListener("appinstalled", () => {
   $("install-banner").classList.add("hidden");
   deferredPrompt = null;
   toast("✅ Приложение установлено");
+  updateInstallButton();
 });
 
 $("install-btn").addEventListener("click", async () => {
@@ -756,6 +861,7 @@ $("install-btn").addEventListener("click", async () => {
     $("install-banner").classList.add("hidden");
   }
   deferredPrompt = null;
+  updateInstallButton();
 });
 
 $("install-close").addEventListener("click", () => {
@@ -763,7 +869,9 @@ $("install-close").addEventListener("click", () => {
   localStorage.setItem("pm_install_dismissed", "1");
 });
 
-/* ---------- Инициализация ---------- */
+/* ============================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ============================================================ */
 (function init() {
   const hasVault = !!localStorage.getItem(STORAGE_KEY);
   if (!hasVault) {
@@ -783,6 +891,10 @@ $("install-close").addEventListener("click", () => {
   $("lock-btn").addEventListener("click", () => {
     if (confirm("Заблокировать хранилище?")) lock();
   });
+
+  // НОВАЯ КНОПКА — «На главный экран»
+  $("install-shortcut-btn").addEventListener("click", handleInstallShortcutClick);
+
   $("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 
   $("list").addEventListener("click", e => {
@@ -805,6 +917,10 @@ $("install-close").addEventListener("click", () => {
     closeIOSModal();
   });
 
+  // Начальная настройка кнопки установки
+  updateInstallButton();
+
+  // Автопоказ iOS-подсказки
   maybeShowIOSHint();
 })();
 </script>
