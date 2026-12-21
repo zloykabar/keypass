@@ -2,11 +2,18 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1e3c72">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>🔐 Пароли</title>
+<meta name="apple-mobile-web-app-title" content="Пароли">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Локальный менеджер паролей с шифрованием AES-256">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<title>Пароли</title>
+
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -16,6 +23,7 @@
     background-attachment: fixed;
     color: #eaeaea;
     overflow-x: hidden;
+    overscroll-behavior: none;
   }
   body {
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
@@ -26,17 +34,14 @@
     margin: 0 auto;
     padding: 16px;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
   }
-  h1 {
-    font-size: 1.35rem;
-    text-align: center;
-    margin: 12px 0 20px;
-    font-weight: 700;
-  }
+  h1 { font-size: 1.35rem; text-align: center; margin: 12px 0 20px; font-weight: 700; }
+
   input, button {
-    font-size: 16px; /* ≥16px — iOS не зумит при фокусе */
+    font-size: 16px;
     padding: 14px 16px;
     border-radius: 12px;
     border: none;
@@ -68,8 +73,6 @@
     background: rgba(255,255,255,0.12);
     border: 1px solid rgba(255,255,255,0.15);
   }
-  .btn-row { display: flex; gap: 10px; margin-bottom: 12px; }
-  .btn-row button { margin: 0; }
   .hidden { display: none !important; }
   .msg {
     text-align: center;
@@ -81,7 +84,6 @@
   .msg.err { background: rgba(231,76,60,0.25); color: #ff8a80; }
   .msg.ok  { background: rgba(46,204,113,0.25); color: #7ed957; }
 
-  /* Карточка записи */
   .entry {
     background: rgba(255,255,255,0.09);
     border: 1px solid rgba(255,255,255,0.1);
@@ -89,26 +91,9 @@
     padding: 14px;
     margin-bottom: 10px;
   }
-  .entry-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-  .entry-service {
-    font-weight: 700;
-    font-size: 1.02rem;
-    color: #fff;
-    word-break: break-word;
-    flex: 1;
-    margin-right: 8px;
-  }
-  .entry-login {
-    font-size: 0.88rem;
-    color: #b8c4d6;
-    word-break: break-all;
-    margin-bottom: 4px;
-  }
+  .entry-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .entry-service { font-weight: 700; font-size: 1.02rem; color: #fff; word-break: break-word; flex: 1; }
+  .entry-login { font-size: 0.88rem; color: #b8c4d6; word-break: break-all; margin-bottom: 4px; }
   .entry-pass {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.92rem;
@@ -119,33 +104,13 @@
     border-radius: 8px;
     margin-bottom: 10px;
   }
-  .entry-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .entry-actions button {
-    padding: 11px;
-    font-size: 0.9rem;
-    margin: 0;
-  }
-  .empty {
-    text-align: center;
-    color: #b8c4d6;
-    padding: 40px 20px;
-    font-size: 0.95rem;
-  }
+  .entry-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .entry-actions button { padding: 11px; font-size: 0.9rem; margin: 0; }
+  .empty { text-align: center; color: #b8c4d6; padding: 40px 20px; font-size: 0.95rem; }
 
-  /* Нижняя панель */
-  .bottom-bar {
-    display: flex;
-    gap: 10px;
-    margin-top: auto;
-    padding-top: 16px;
-  }
+  .bottom-bar { display: flex; gap: 10px; margin-top: auto; padding-top: 16px; }
   .bottom-bar button { margin: 0; }
 
-  /* Плавающая кнопка "+" */
   .fab {
     position: fixed;
     bottom: calc(24px + env(safe-area-inset-bottom));
@@ -163,9 +128,7 @@
     justify-content: center;
     z-index: 50;
   }
-  .fab:active { transform: scale(0.92); }
 
-  /* Модальное окно добавления */
   .modal-bg {
     position: fixed;
     inset: 0;
@@ -189,54 +152,17 @@
     overflow-y: auto;
   }
   @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-  .modal h2 {
-    font-size: 1.1rem;
-    margin-bottom: 16px;
-    text-align: center;
-  }
-  .modal input { margin-bottom: 12px; }
-  .pass-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
+  .modal h2 { font-size: 1.1rem; margin-bottom: 16px; text-align: center; }
+  .pass-row { display: flex; gap: 8px; margin-bottom: 12px; }
   .pass-row input { margin: 0; flex: 1; }
-  .pass-row button {
-    width: auto;
-    padding: 0 16px;
-    font-size: 1.4rem;
-    background: rgba(255,255,255,0.12);
-  }
-  .modal-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 8px;
-  }
+  .pass-row button { width: auto; padding: 0 16px; font-size: 1.4rem; background: rgba(255,255,255,0.12); }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
   .modal-actions button { margin: 0; }
 
-  /* Экран входа */
-  .auth-box {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding-bottom: 15vh;
-  }
-  .auth-box h2 {
-    text-align: center;
-    font-size: 1.5rem;
-    margin-bottom: 8px;
-  }
-  .auth-hint {
-    text-align: center;
-    color: #b8c4d6;
-    font-size: 0.88rem;
-    margin-bottom: 24px;
-    line-height: 1.4;
-  }
+  .auth-box { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 15vh; }
+  .auth-box h2 { text-align: center; font-size: 1.5rem; margin-bottom: 8px; }
+  .auth-hint { text-align: center; color: #b8c4d6; font-size: 0.88rem; margin-bottom: 24px; line-height: 1.4; }
 
-  /* Тост уведомление */
   .toast {
     position: fixed;
     bottom: calc(100px + env(safe-area-inset-bottom));
@@ -256,24 +182,140 @@
     white-space: nowrap;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .install-banner {
+    position: fixed;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    left: 16px;
+    right: 16px;
+    max-width: 488px;
+    margin: 0 auto;
+    background: #24344d;
+    border: 1px solid rgba(74,144,226,0.4);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    z-index: 150;
+    animation: slideUp 0.3s ease-out;
+  }
+  .install-banner-icon { font-size: 2rem; flex-shrink: 0; }
+  .install-banner-text { flex: 1; font-size: 0.88rem; line-height: 1.35; }
+  .install-banner-text b { color: #4a90e2; }
+  .install-banner button { width: auto; padding: 10px 14px; font-size: 0.88rem; margin: 0; flex-shrink: 0; }
+  .install-close { background: transparent; color: #b8c4d6; padding: 4px 8px; font-size: 1.2rem; width: auto; }
+
+  .ios-modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: flex-end;
+    z-index: 300;
+    animation: fadeIn 0.2s;
+  }
+  .ios-modal {
+    background: #24344d;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    border-radius: 22px 22px 0 0;
+    padding: 22px 18px calc(24px + env(safe-area-inset-bottom));
+    animation: slideUp 0.3s ease-out;
+    max-height: 92vh;
+    overflow-y: auto;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.5);
+  }
+  .ios-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .ios-modal-icon { font-size: 2.2rem; }
+  .ios-modal-title { font-size: 1.15rem; font-weight: 700; }
+  .ios-modal-subtitle { font-size: 0.85rem; color: #b8c4d6; margin-top: 2px; }
+
+  .ios-steps { list-style: none; margin-bottom: 18px; }
+  .ios-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 12px;
+    margin-bottom: 8px;
+    line-height: 1.45;
+  }
+  .ios-step-num {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #4a90e2;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .ios-step-text { flex: 1; font-size: 0.92rem; padding-top: 2px; }
+  .ios-step-text b { color: #4a90e2; }
+  .ios-step-icon { font-size: 1.3rem; flex-shrink: 0; }
+
+  .ios-arrow {
+    position: fixed;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 2rem;
+    color: #4a90e2;
+    animation: bounce 1.2s ease-in-out infinite;
+    z-index: 400;
+    text-shadow: 0 2px 10px rgba(74,144,226,0.8);
+    pointer-events: none;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50%      { transform: translateX(-50%) translateY(8px); }
+  }
+
+  .ios-warning-box {
+    background: rgba(231,76,60,0.18);
+    border: 1px solid rgba(231,76,60,0.35);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 16px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #ffc9c4;
+  }
+  .ios-warning-box b { color: #ff8a80; }
+
+  .ios-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ios-modal-actions button { margin: 0; }
 </style>
 </head>
 <body>
 <div class="app">
 
-  <!-- ЭКРАН ВХОДА -->
   <div id="auth-screen" class="auth-box">
     <h2>🔐 Менеджер паролей</h2>
-    <p class="auth-hint" id="auth-hint">
-      Введите мастер-пароль для расшифровки хранилища
-    </p>
+    <p class="auth-hint" id="auth-hint">Введите мастер-пароль для расшифровки хранилища</p>
     <input id="master-pass" type="password" placeholder="Мастер-пароль" autocomplete="current-password" />
     <input id="master-pass2" type="password" placeholder="Повторите пароль" class="hidden" autocomplete="new-password" />
     <div id="auth-msg" class="msg hidden"></div>
     <button id="auth-btn">Разблокировать</button>
   </div>
 
-  <!-- ОСНОВНОЙ ЭКРАН -->
   <div id="main-screen" class="hidden" style="display:flex;flex-direction:column;flex:1">
     <h1>🔐 Мои пароли</h1>
     <div id="list" style="flex:1"></div>
@@ -284,10 +326,8 @@
 
 </div>
 
-<!-- Плавающая кнопка -->
 <button id="fab" class="fab hidden" title="Добавить">+</button>
 
-<!-- МОДАЛЬНОЕ ОКНО -->
 <div id="modal" class="modal-bg hidden">
   <div class="modal">
     <h2>➕ Новая запись</h2>
@@ -304,12 +344,40 @@
   </div>
 </div>
 
-<!-- Тост -->
+<div id="install-banner" class="install-banner hidden">
+  <div class="install-banner-icon">📲</div>
+  <div class="install-banner-text">
+    Установите приложение на <b>главный экран</b> для быстрого доступа
+  </div>
+  <button id="install-btn">Установить</button>
+  <button id="install-close" class="install-close">✕</button>
+</div>
+
+<div id="ios-modal" class="ios-modal-bg hidden">
+  <div class="ios-modal">
+    <div class="ios-modal-header">
+      <div class="ios-modal-icon" id="ios-modal-icon">📲</div>
+      <div>
+        <div class="ios-modal-title" id="ios-modal-title">Установить на iPhone</div>
+        <div class="ios-modal-subtitle" id="ios-modal-subtitle">Займёт 5 секунд</div>
+      </div>
+    </div>
+
+    <div id="ios-modal-content"></div>
+
+    <div class="ios-modal-actions">
+      <button id="ios-copy-link" class="btn-ghost">📋 Скопировать ссылку</button>
+      <button id="ios-close-btn" class="btn-ghost">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
 const STORAGE_KEY = "pm_vault_v1";
 const SALT_KEY    = "pm_salt_v1";
+const IOS_HINT_KEY = "pm_ios_hint_shown";
 
 let cryptoKey = null;
 let vault = [];
@@ -317,7 +385,6 @@ let lastActivity = Date.now();
 
 const $ = (id) => document.getElementById(id);
 
-/* ---------- Утилиты ---------- */
 const b64   = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
 
@@ -326,22 +393,19 @@ function escapeHtml(s) {
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
 }
-
 function showMsg(el, text, ok = false) {
   el.textContent = text;
   el.className = "msg " + (ok ? "ok" : "err");
 }
-
 let toastTimer = null;
 function toast(text) {
   const t = $("toast");
   t.textContent = text;
   t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
 }
 
-/* ---------- Шифрование ---------- */
 async function deriveKey(password, salt) {
   const enc = new TextEncoder();
   const baseKey = await crypto.subtle.importKey(
@@ -355,46 +419,36 @@ async function deriveKey(password, salt) {
     ["encrypt", "decrypt"]
   );
 }
-
 async function encryptData(data, key) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const enc = new TextEncoder().encode(JSON.stringify(data));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc);
   return { iv: b64(iv), data: b64(ct) };
 }
-
 async function decryptData(payload, key) {
   const iv = unb64(payload.iv);
   const ct = unb64(payload.data);
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
   return JSON.parse(new TextDecoder().decode(pt));
 }
-
 async function persist() {
   const enc = await encryptData(vault, cryptoKey);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(enc));
 }
 
-/* ---------- Вход / создание ---------- */
 async function unlockOrCreate() {
   const pwd1 = $("master-pass").value;
   const pwd2 = $("master-pass2").value;
   const msg  = $("auth-msg");
   msg.classList.add("hidden");
 
-  if (pwd1.length < 6) {
-    showMsg(msg, "Пароль должен быть не короче 6 символов.");
-    return;
-  }
+  if (pwd1.length < 6) { showMsg(msg, "Пароль должен быть не короче 6 символов."); return; }
 
   const existing = localStorage.getItem(STORAGE_KEY);
   let salt;
 
   if (!existing) {
-    if (pwd1 !== pwd2) {
-      showMsg(msg, "Пароли не совпадают.");
-      return;
-    }
+    if (pwd1 !== pwd2) { showMsg(msg, "Пароли не совпадают."); return; }
     salt = crypto.getRandomValues(new Uint8Array(16));
     cryptoKey = await deriveKey(pwd1, salt);
     vault = [];
@@ -404,8 +458,7 @@ async function unlockOrCreate() {
     salt = unb64(localStorage.getItem(SALT_KEY));
     cryptoKey = await deriveKey(pwd1, salt);
     try {
-      const enc = JSON.parse(existing);
-      vault = await decryptData(enc, cryptoKey);
+      vault = await decryptData(JSON.parse(existing), cryptoKey);
     } catch {
       showMsg(msg, "❌ Неверный мастер-пароль.");
       cryptoKey = null;
@@ -420,7 +473,6 @@ async function unlockOrCreate() {
   lastActivity = Date.now();
 }
 
-/* ---------- Отрисовка списка ---------- */
 function renderList() {
   const list = $("list");
   list.innerHTML = "";
@@ -428,7 +480,6 @@ function renderList() {
     list.innerHTML = '<div class="empty">Пока нет записей.<br>Нажмите <b>+</b>, чтобы добавить.</div>';
     return;
   }
-  // Новые сверху
   [...vault].reverse().forEach((e) => {
     const realIndex = vault.indexOf(e);
     const div = document.createElement("div");
@@ -438,32 +489,26 @@ function renderList() {
         <div class="entry-service">📌 ${escapeHtml(e.service)}</div>
       </div>
       <div class="entry-login">👤 ${escapeHtml(e.login)}</div>
-      <div class="entry-pass">${escapeHtml(e.password)}</div>
+      <div class="entry-pass">••••••••••</div>
       <div class="entry-actions">
-        <button class="btn-ghost" data-copy-login="${realIndex}">👤 Копировать логин</button>
+        <button class="btn-ghost" data-copy-login="${realIndex}">👤 Логин</button>
         <button class="btn-ghost" data-copy-pass="${realIndex}">📋 Пароль</button>
-        <button class="btn-ghost" data-toggle="${realIndex}" style="grid-column:1/-1">👁 Показать / скрыть</button>
+        <button class="btn-ghost" data-toggle="${realIndex}" style="grid-column:1/-1">👁 Показать</button>
         <button class="btn-danger" data-del="${realIndex}" style="grid-column:1/-1">🗑 Удалить</button>
       </div>`;
-    // Скрываем пароль по умолчанию
     const passEl = div.querySelector(".entry-pass");
-    passEl.textContent = "••••••••••";
     passEl.dataset.real = e.password;
     passEl.dataset.visible = "0";
     list.appendChild(div);
   });
 }
 
-/* ---------- Действия ---------- */
 async function addEntry() {
   const service  = $("new-service").value.trim();
   const login    = $("new-login").value.trim();
   const password = $("new-pass").value;
 
-  if (!service || !login || !password) {
-    toast("Заполните все поля");
-    return;
-  }
+  if (!service || !login || !password) { toast("Заполните все поля"); return; }
   vault.push({ service, login, password });
   await persist();
   $("new-service").value = "";
@@ -489,7 +534,6 @@ async function copyText(text, label) {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
     } else {
-      // Фолбэк для file:// и старых браузеров
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.position = "fixed";
@@ -501,9 +545,7 @@ async function copyText(text, label) {
     }
     toast(`✅ ${label} скопирован`);
     lastActivity = Date.now();
-  } catch {
-    toast("Не удалось скопировать");
-  }
+  } catch { toast("Не удалось скопировать"); }
 }
 
 async function deleteEntry(i) {
@@ -519,11 +561,11 @@ function togglePass(i, el) {
   if (passEl.dataset.visible === "1") {
     passEl.textContent = "••••••••••";
     passEl.dataset.visible = "0";
-    el.textContent = "👁 Показать / скрыть";
+    el.textContent = "👁 Показать";
   } else {
     passEl.textContent = passEl.dataset.real;
     passEl.dataset.visible = "1";
-    el.textContent = "🙈 Скрыть пароль";
+    el.textContent = "🙈 Скрыть";
   }
   lastActivity = Date.now();
 }
@@ -540,38 +582,185 @@ function lock() {
   $("auth-msg").classList.add("hidden");
 }
 
-/* ---------- Модальное окно ---------- */
 function openModal() {
   $("modal").classList.remove("hidden");
   setTimeout(() => $("new-service").focus(), 100);
   lastActivity = Date.now();
 }
-function closeModal() {
-  $("modal").classList.add("hidden");
-}
+function closeModal() { $("modal").classList.add("hidden"); }
 
-/* ---------- Автоблокировка ---------- */
-const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 минут неактивности
-
+const AUTO_LOCK_MS = 5 * 60 * 1000;
 function touchActivity() { lastActivity = Date.now(); }
-
 setInterval(() => {
   if (cryptoKey && Date.now() - lastActivity > AUTO_LOCK_MS) {
     lock();
     toast("🔒 Автоблокировка");
   }
 }, 30 * 1000);
-
 ["click", "keydown", "touchstart"].forEach(ev => {
   document.addEventListener(ev, touchActivity, { passive: true });
 });
 
-// Блокировка при сворачивании вкладки/уходе с сайта
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    // мягко: просто сбрасываем таймер — если вернулись быстро, всё ок
-    touchActivity();
+/* ---------- Определение платформы ---------- */
+function isIOS() {
+  const ua = navigator.userAgent;
+  const isIPhoneOrIPad = /iPad|iPhone|iPod/.test(ua);
+  const isIPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  return isIPhoneOrIPad || isIPadOS;
+}
+
+function isSafariOnIOS() {
+  if (!isIOS()) return false;
+  const ua = navigator.userAgent;
+  const isOtherBrowser = /CriOS|FxiOS|YaBrowser|OPiOS|EdgiOS|GSA|DuckDuckGo/.test(ua);
+  return !isOtherBrowser;
+}
+
+function isStandalone() {
+  return window.navigator.standalone === true ||
+         window.matchMedia("(display-mode: standalone)").matches ||
+         window.matchMedia("(display-mode: fullscreen)").matches;
+}
+
+/* ---------- iOS модалка ---------- */
+function openIOSModal(mode) {
+  const modal = $("ios-modal");
+  const title = $("ios-modal-title");
+  const subtitle = $("ios-modal-subtitle");
+  const icon = $("ios-modal-icon");
+  const content = $("ios-modal-content");
+  const copyBtn = $("ios-copy-link");
+
+  if (mode === "other-browser") {
+    icon.textContent = "⚠️";
+    title.textContent = "Откройте в Safari";
+    subtitle.textContent = "Установка работает только из Safari";
+
+    content.innerHTML = `
+      <div class="ios-warning-box">
+        <b>Установить на iPhone можно только из Safari.</b><br>
+        Chrome, Firefox, Яндекс и другие браузеры на iOS не поддерживают установку PWA на домашний экран.
+      </div>
+      <ol class="ios-steps">
+        <li>
+          <div class="ios-step-num">1</div>
+          <div class="ios-step-text">Скопируйте ссылку на это приложение (кнопка ниже)</div>
+        </li>
+        <li>
+          <div class="ios-step-num">2</div>
+          <div class="ios-step-text">Откройте <b>Safari</b> (синяя иконка-компас 🧭)</div>
+        </li>
+        <li>
+          <div class="ios-step-num">3</div>
+          <div class="ios-step-text">Вставьте ссылку в адресную строку и перейдите</div>
+        </li>
+        <li>
+          <div class="ios-step-num">4</div>
+          <div class="ios-step-text">Нажмите <b>«Поделиться»</b> → <b>«На экран „Домой"»</b></div>
+        </li>
+      </ol>`;
+    copyBtn.classList.remove("hidden");
+  } else {
+    icon.textContent = "📲";
+    title.textContent = "Установить на iPhone";
+    subtitle.textContent = "Займёт 5 секунд";
+
+    content.innerHTML = `
+      <ol class="ios-steps">
+        <li>
+          <div class="ios-step-num">1</div>
+          <div class="ios-step-text">Нажмите кнопку <b>«Поделиться»</b> внизу экрана</div>
+          <div class="ios-step-icon">⬆️</div>
+        </li>
+        <li>
+          <div class="ios-step-num">2</div>
+          <div class="ios-step-text">Прокрутите вниз и выберите <b>«На экран „Домой"»</b></div>
+          <div class="ios-step-icon">📲</div>
+        </li>
+        <li>
+          <div class="ios-step-num">3</div>
+          <div class="ios-step-text">Нажмите <b>«Добавить»</b> в правом верхнем углу</div>
+          <div class="ios-step-icon">✅</div>
+        </li>
+      </ol>
+      <p style="text-align:center;color:#b8c4d6;font-size:0.85rem;margin-bottom:16px">
+        Приложение появится на домашнем экране и откроется без адресной строки
+      </p>`;
+    copyBtn.classList.add("hidden");
   }
+
+  modal.classList.remove("hidden");
+}
+
+function closeIOSModal() {
+  $("ios-modal").classList.add("hidden");
+}
+
+function showIOSArrow() {
+  if ($("ios-arrow")) return;
+  const arrow = document.createElement("div");
+  arrow.id = "ios-arrow";
+  arrow.className = "ios-arrow";
+  arrow.textContent = "⬆️";
+  document.body.appendChild(arrow);
+  setTimeout(() => { arrow.remove(); }, 4000);
+}
+
+function maybeShowIOSHint() {
+  if (isStandalone()) return;
+  if (!isIOS()) return;
+  if (sessionStorage.getItem(IOS_HINT_KEY)) return;
+
+  setTimeout(() => {
+    if (isSafariOnIOS()) {
+      openIOSModal("safari");
+      showIOSArrow();
+    } else {
+      openIOSModal("other-browser");
+    }
+    sessionStorage.setItem(IOS_HINT_KEY, "1");
+  }, 1200);
+}
+
+/* ---------- PWA: Service Worker ---------- */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(err => {
+      console.warn("SW registration failed:", err);
+    });
+  });
+}
+
+/* ---------- PWA: Android install banner ---------- */
+let deferredPrompt = null;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!isIOS() && !localStorage.getItem("pm_install_dismissed")) {
+    $("install-banner").classList.remove("hidden");
+  }
+});
+
+window.addEventListener("appinstalled", () => {
+  $("install-banner").classList.add("hidden");
+  deferredPrompt = null;
+  toast("✅ Приложение установлено");
+});
+
+$("install-btn").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === "accepted") {
+    $("install-banner").classList.add("hidden");
+  }
+  deferredPrompt = null;
+});
+
+$("install-close").addEventListener("click", () => {
+  $("install-banner").classList.add("hidden");
+  localStorage.setItem("pm_install_dismissed", "1");
 });
 
 /* ---------- Инициализация ---------- */
@@ -594,22 +783,29 @@ document.addEventListener("visibilitychange", () => {
   $("lock-btn").addEventListener("click", () => {
     if (confirm("Заблокировать хранилище?")) lock();
   });
-
-  $("modal").addEventListener("click", e => {
-    if (e.target.id === "modal") closeModal();
-  });
+  $("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 
   $("list").addEventListener("click", e => {
     const del   = e.target.closest("[data-del]");
     const copyP = e.target.closest("[data-copy-pass]");
     const copyL = e.target.closest("[data-copy-login]");
     const tog   = e.target.closest("[data-toggle]");
-
     if (del)   deleteEntry(+del.dataset.del);
     if (copyP) copyText(vault[+copyP.dataset.copyPass].password, "Пароль");
     if (copyL) copyText(vault[+copyL.dataset.copyLogin].login, "Логин");
     if (tog)   togglePass(+tog.dataset.toggle, tog);
   });
+
+  $("ios-close-btn").addEventListener("click", closeIOSModal);
+  $("ios-modal").addEventListener("click", e => {
+    if (e.target.id === "ios-modal") closeIOSModal();
+  });
+  $("ios-copy-link").addEventListener("click", async () => {
+    await copyText(window.location.href, "Ссылка");
+    closeIOSModal();
+  });
+
+  maybeShowIOSHint();
 })();
 </script>
 </body>
