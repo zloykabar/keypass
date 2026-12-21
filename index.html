@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1e3c72">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>🔐 Пароли</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #1e3c72 0%, #2a5298 60%, #1e3c72 100%);
+    background-attachment: fixed;
+    color: #eaeaea;
+    overflow-x: hidden;
+  }
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 16px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  h1 {
+    font-size: 1.35rem;
+    text-align: center;
+    margin: 12px 0 20px;
+    font-weight: 700;
+  }
+  input, button {
+    font-size: 16px; /* ≥16px — iOS не зумит при фокусе */
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: none;
+    outline: none;
+    width: 100%;
+    font-family: inherit;
+  }
+  input {
+    background: rgba(255,255,255,0.13);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.12);
+    margin-bottom: 12px;
+  }
+  input::placeholder { color: #a9b8cf; }
+  input:focus { border-color: #4a90e2; background: rgba(255,255,255,0.18); }
+  button {
+    cursor: pointer;
+    background: #4a90e2;
+    color: #fff;
+    font-weight: 600;
+    transition: transform 0.1s, background 0.2s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.5; }
+  .btn-danger { background: #c0392b; }
+  .btn-ghost {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  .btn-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .btn-row button { margin: 0; }
+  .hidden { display: none !important; }
+  .msg {
+    text-align: center;
+    padding: 12px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+  }
+  .msg.err { background: rgba(231,76,60,0.25); color: #ff8a80; }
+  .msg.ok  { background: rgba(46,204,113,0.25); color: #7ed957; }
+
+  /* Карточка записи */
+  .entry {
+    background: rgba(255,255,255,0.09);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .entry-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .entry-service {
+    font-weight: 700;
+    font-size: 1.02rem;
+    color: #fff;
+    word-break: break-word;
+    flex: 1;
+    margin-right: 8px;
+  }
+  .entry-login {
+    font-size: 0.88rem;
+    color: #b8c4d6;
+    word-break: break-all;
+    margin-bottom: 4px;
+  }
+  .entry-pass {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.92rem;
+    color: #7ed957;
+    word-break: break-all;
+    padding: 6px 8px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  .entry-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .entry-actions button {
+    padding: 11px;
+    font-size: 0.9rem;
+    margin: 0;
+  }
+  .empty {
+    text-align: center;
+    color: #b8c4d6;
+    padding: 40px 20px;
+    font-size: 0.95rem;
+  }
+
+  /* Нижняя панель */
+  .bottom-bar {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+  .bottom-bar button { margin: 0; }
+
+  /* Плавающая кнопка "+" */
+  .fab {
+    position: fixed;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    right: 24px;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: #4a90e2;
+    color: #fff;
+    font-size: 30px;
+    line-height: 1;
+    box-shadow: 0 8px 24px rgba(74,144,226,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  .fab:active { transform: scale(0.92); }
+
+  /* Модальное окно добавления */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: flex-end;
+    z-index: 100;
+    animation: fadeIn 0.2s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: #24344d;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    animation: slideUp 0.25s ease-out;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal h2 {
+    font-size: 1.1rem;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .modal input { margin-bottom: 12px; }
+  .pass-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .pass-row input { margin: 0; flex: 1; }
+  .pass-row button {
+    width: auto;
+    padding: 0 16px;
+    font-size: 1.4rem;
+    background: rgba(255,255,255,0.12);
+  }
+  .modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .modal-actions button { margin: 0; }
+
+  /* Экран входа */
+  .auth-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-bottom: 15vh;
+  }
+  .auth-box h2 {
+    text-align: center;
+    font-size: 1.5rem;
+    margin-bottom: 8px;
+  }
+  .auth-hint {
+    text-align: center;
+    color: #b8c4d6;
+    font-size: 0.88rem;
+    margin-bottom: 24px;
+    line-height: 1.4;
+  }
+
+  /* Тост уведомление */
+  .toast {
+    position: fixed;
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(30,180,90,0.95);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 24px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.25s;
+    z-index: 200;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ЭКРАН ВХОДА -->
+  <div id="auth-screen" class="auth-box">
+    <h2>🔐 Менеджер паролей</h2>
+    <p class="auth-hint" id="auth-hint">
+      Введите мастер-пароль для расшифровки хранилища
+    </p>
+    <input id="master-pass" type="password" placeholder="Мастер-пароль" autocomplete="current-password" />
+    <input id="master-pass2" type="password" placeholder="Повторите пароль" class="hidden" autocomplete="new-password" />
+    <div id="auth-msg" class="msg hidden"></div>
+    <button id="auth-btn">Разблокировать</button>
+  </div>
+
+  <!-- ОСНОВНОЙ ЭКРАН -->
+  <div id="main-screen" class="hidden" style="display:flex;flex-direction:column;flex:1">
+    <h1>🔐 Мои пароли</h1>
+    <div id="list" style="flex:1"></div>
+    <div class="bottom-bar">
+      <button id="lock-btn" class="btn-danger">🔒 Заблокировать</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Плавающая кнопка -->
+<button id="fab" class="fab hidden" title="Добавить">+</button>
+
+<!-- МОДАЛЬНОЕ ОКНО -->
+<div id="modal" class="modal-bg hidden">
+  <div class="modal">
+    <h2>➕ Новая запись</h2>
+    <input id="new-service" placeholder="Сервис (gmail.com)" autocomplete="off" />
+    <input id="new-login" placeholder="Логин / Email" autocomplete="off" />
+    <div class="pass-row">
+      <input id="new-pass" placeholder="Пароль" autocomplete="off" />
+      <button id="gen-btn" title="Сгенерировать">🎲</button>
+    </div>
+    <div class="modal-actions">
+      <button id="cancel-btn" class="btn-ghost">Отмена</button>
+      <button id="save-btn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Тост -->
+<div id="toast" class="toast"></div>
+
+<script>
+const STORAGE_KEY = "pm_vault_v1";
+const SALT_KEY    = "pm_salt_v1";
+
+let cryptoKey = null;
+let vault = [];
+let lastActivity = Date.now();
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Утилиты ---------- */
+const b64   = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function showMsg(el, text, ok = false) {
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+
+let toastTimer = null;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+/* ---------- Шифрование ---------- */
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    "raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptData(data, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder().encode(JSON.stringify(data));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc);
+  return { iv: b64(iv), data: b64(ct) };
+}
+
+async function decryptData(payload, key) {
+  const iv = unb64(payload.iv);
+  const ct = unb64(payload.data);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+async function persist() {
+  const enc = await encryptData(vault, cryptoKey);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(enc));
+}
+
+/* ---------- Вход / создание ---------- */
+async function unlockOrCreate() {
+  const pwd1 = $("master-pass").value;
+  const pwd2 = $("master-pass2").value;
+  const msg  = $("auth-msg");
+  msg.classList.add("hidden");
+
+  if (pwd1.length < 6) {
+    showMsg(msg, "Пароль должен быть не короче 6 символов.");
+    return;
+  }
+
+  const existing = localStorage.getItem(STORAGE_KEY);
+  let salt;
+
+  if (!existing) {
+    if (pwd1 !== pwd2) {
+      showMsg(msg, "Пароли не совпадают.");
+      return;
+    }
+    salt = crypto.getRandomValues(new Uint8Array(16));
+    cryptoKey = await deriveKey(pwd1, salt);
+    vault = [];
+    localStorage.setItem(SALT_KEY, b64(salt));
+    await persist();
+  } else {
+    salt = unb64(localStorage.getItem(SALT_KEY));
+    cryptoKey = await deriveKey(pwd1, salt);
+    try {
+      const enc = JSON.parse(existing);
+      vault = await decryptData(enc, cryptoKey);
+    } catch {
+      showMsg(msg, "❌ Неверный мастер-пароль.");
+      cryptoKey = null;
+      return;
+    }
+  }
+
+  $("auth-screen").classList.add("hidden");
+  $("main-screen").classList.remove("hidden");
+  $("fab").classList.remove("hidden");
+  renderList();
+  lastActivity = Date.now();
+}
+
+/* ---------- Отрисовка списка ---------- */
+function renderList() {
+  const list = $("list");
+  list.innerHTML = "";
+  if (!vault.length) {
+    list.innerHTML = '<div class="empty">Пока нет записей.<br>Нажмите <b>+</b>, чтобы добавить.</div>';
+    return;
+  }
+  // Новые сверху
+  [...vault].reverse().forEach((e) => {
+    const realIndex = vault.indexOf(e);
+    const div = document.createElement("div");
+    div.className = "entry";
+    div.innerHTML = `
+      <div class="entry-head">
+        <div class="entry-service">📌 ${escapeHtml(e.service)}</div>
+      </div>
+      <div class="entry-login">👤 ${escapeHtml(e.login)}</div>
+      <div class="entry-pass">${escapeHtml(e.password)}</div>
+      <div class="entry-actions">
+        <button class="btn-ghost" data-copy-login="${realIndex}">👤 Копировать логин</button>
+        <button class="btn-ghost" data-copy-pass="${realIndex}">📋 Пароль</button>
+        <button class="btn-ghost" data-toggle="${realIndex}" style="grid-column:1/-1">👁 Показать / скрыть</button>
+        <button class="btn-danger" data-del="${realIndex}" style="grid-column:1/-1">🗑 Удалить</button>
+      </div>`;
+    // Скрываем пароль по умолчанию
+    const passEl = div.querySelector(".entry-pass");
+    passEl.textContent = "••••••••••";
+    passEl.dataset.real = e.password;
+    passEl.dataset.visible = "0";
+    list.appendChild(div);
+  });
+}
+
+/* ---------- Действия ---------- */
+async function addEntry() {
+  const service  = $("new-service").value.trim();
+  const login    = $("new-login").value.trim();
+  const password = $("new-pass").value;
+
+  if (!service || !login || !password) {
+    toast("Заполните все поля");
+    return;
+  }
+  vault.push({ service, login, password });
+  await persist();
+  $("new-service").value = "";
+  $("new-login").value   = "";
+  $("new-pass").value    = "";
+  closeModal();
+  renderList();
+  toast("✅ Запись добавлена");
+  lastActivity = Date.now();
+}
+
+function generatePassword() {
+  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+";
+  const arr = new Uint32Array(16);
+  crypto.getRandomValues(arr);
+  let pwd = "";
+  for (let i = 0; i < 16; i++) pwd += chars[arr[i] % chars.length];
+  $("new-pass").value = pwd;
+}
+
+async function copyText(text, label) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      // Фолбэк для file:// и старых браузеров
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    toast(`✅ ${label} скопирован`);
+    lastActivity = Date.now();
+  } catch {
+    toast("Не удалось скопировать");
+  }
+}
+
+async function deleteEntry(i) {
+  if (!confirm(`Удалить "${vault[i].service}"?`)) return;
+  vault.splice(i, 1);
+  await persist();
+  renderList();
+  toast("🗑 Удалено");
+}
+
+function togglePass(i, el) {
+  const passEl = el.closest(".entry").querySelector(".entry-pass");
+  if (passEl.dataset.visible === "1") {
+    passEl.textContent = "••••••••••";
+    passEl.dataset.visible = "0";
+    el.textContent = "👁 Показать / скрыть";
+  } else {
+    passEl.textContent = passEl.dataset.real;
+    passEl.dataset.visible = "1";
+    el.textContent = "🙈 Скрыть пароль";
+  }
+  lastActivity = Date.now();
+}
+
+function lock() {
+  cryptoKey = null;
+  vault = [];
+  $("master-pass").value  = "";
+  $("master-pass2").value = "";
+  $("main-screen").classList.add("hidden");
+  $("fab").classList.add("hidden");
+  $("modal").classList.add("hidden");
+  $("auth-screen").classList.remove("hidden");
+  $("auth-msg").classList.add("hidden");
+}
+
+/* ---------- Модальное окно ---------- */
+function openModal() {
+  $("modal").classList.remove("hidden");
+  setTimeout(() => $("new-service").focus(), 100);
+  lastActivity = Date.now();
+}
+function closeModal() {
+  $("modal").classList.add("hidden");
+}
+
+/* ---------- Автоблокировка ---------- */
+const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 минут неактивности
+
+function touchActivity() { lastActivity = Date.now(); }
+
+setInterval(() => {
+  if (cryptoKey && Date.now() - lastActivity > AUTO_LOCK_MS) {
+    lock();
+    toast("🔒 Автоблокировка");
+  }
+}, 30 * 1000);
+
+["click", "keydown", "touchstart"].forEach(ev => {
+  document.addEventListener(ev, touchActivity, { passive: true });
+});
+
+// Блокировка при сворачивании вкладки/уходе с сайта
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    // мягко: просто сбрасываем таймер — если вернулись быстро, всё ок
+    touchActivity();
+  }
+});
+
+/* ---------- Инициализация ---------- */
+(function init() {
+  const hasVault = !!localStorage.getItem(STORAGE_KEY);
+  if (!hasVault) {
+    $("master-pass2").classList.remove("hidden");
+    $("auth-btn").textContent = "Создать хранилище";
+    $("auth-hint").textContent = "Придумайте мастер-пароль. Он не сохраняется — запомните его!";
+  }
+
+  $("auth-btn").addEventListener("click", unlockOrCreate);
+  $("master-pass").addEventListener("keydown", e => { if (e.key === "Enter") unlockOrCreate(); });
+  $("master-pass2").addEventListener("keydown", e => { if (e.key === "Enter") unlockOrCreate(); });
+
+  $("fab").addEventListener("click", openModal);
+  $("cancel-btn").addEventListener("click", closeModal);
+  $("save-btn").addEventListener("click", addEntry);
+  $("gen-btn").addEventListener("click", generatePassword);
+  $("lock-btn").addEventListener("click", () => {
+    if (confirm("Заблокировать хранилище?")) lock();
+  });
+
+  $("modal").addEventListener("click", e => {
+    if (e.target.id === "modal") closeModal();
+  });
+
+  $("list").addEventListener("click", e => {
+    const del   = e.target.closest("[data-del]");
+    const copyP = e.target.closest("[data-copy-pass]");
+    const copyL = e.target.closest("[data-copy-login]");
+    const tog   = e.target.closest("[data-toggle]");
+
+    if (del)   deleteEntry(+del.dataset.del);
+    if (copyP) copyText(vault[+copyP.dataset.copyPass].password, "Пароль");
+    if (copyL) copyText(vault[+copyL.dataset.copyLogin].login, "Логин");
+    if (tog)   togglePass(+tog.dataset.toggle, tog);
+  });
+})();
+</script>
+</body>
+</html>
