@@ -1,0 +1,15 @@
+# Системные файлы
+.DS_Store
+Thumbs.db
+
+# Редакторы
+.vscode/
+.idea/
+*.swp
+
+# Node (если добавите позже)
+node_modules/
+
+# Локальные данные (не должны попасть в репозиторий!)
+vault.enc
+salt.bin
